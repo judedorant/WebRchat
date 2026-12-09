@@ -24,20 +24,23 @@ interface Page<T> {
 export function ChatTools({
   userId,
   version,
+  conversationSearch,
 }: {
   userId: number;
   version: number;
+  conversationSearch?: { id: number; onClose: () => void };
 }) {
   const [mode, setMode] = useState<
     "notifications" | "search" | "blocks" | null
-  >(null);
+  >(conversationSearch ? "search" : null);
   const [notices, setNotices] = useState<Notice[]>([]),
     [count, setCount] = useState(0),
     [cursor, setCursor] = useState<string | null>(null);
   const [blocks, setBlocks] = useState<{ user_id: number; name: string }[]>([]);
   const [query, setQuery] = useState(""),
     [results, setResults] = useState<SavedMessage[]>([]),
-    [searchCursor, setSearchCursor] = useState<string | null>(null);
+    [searchCursor, setSearchCursor] = useState<string | null>(null),
+    [searched, setSearched] = useState(false);
   const [conversationResults, setConversationResults] = useState<
     SavedConversation[]
   >([]);
@@ -51,6 +54,7 @@ export function ChatTools({
     lock = useRef(false);
   const valid = () => useAuth.getState().user?.id === userId;
   useEffect(() => {
+    if (conversationSearch) return;
     const controller = new AbortController();
     api
       .get<Page<Notice>>("/notifications", { signal: controller.signal })
@@ -66,7 +70,7 @@ export function ChatTools({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [userId, version]);
+  }, [userId, version, conversationSearch]);
   async function open(next: "notifications" | "search" | "blocks") {
     const request = ++generation.current;
     setMode(next);
@@ -145,8 +149,7 @@ export function ChatTools({
   }
   async function search(event?: FormEvent, older = false) {
     event?.preventDefault();
-    if (lock.current || query.trim().length < 2) return;
-    lock.current = true;
+    if (busy || query.trim().length < 2) return;
     setBusy(true);
     setError("");
     const request = ++generation.current;
@@ -159,10 +162,11 @@ export function ChatTools({
           : api.get<Page<SavedMessage>>("/search/messages", {
               params: {
                 q: query.trim(),
+                conversation_id: conversationSearch?.id,
                 cursor: older ? searchCursor : undefined,
               },
             }),
-        older && !conversationCursor
+        conversationSearch || (older && !conversationCursor)
           ? Promise.resolve({
               data: {
                 data: [] as SavedConversation[],
@@ -179,6 +183,7 @@ export function ChatTools({
       if (valid() && request === generation.current) {
         setResults((old) => (older ? [...old, ...data.data] : data.data));
         setSearchCursor(data.meta.next_cursor);
+        setSearched(true);
         setConversationResults((old) =>
           older
             ? [...old, ...conversations.data.data]
@@ -190,7 +195,6 @@ export function ChatTools({
       if (valid() && request === generation.current)
         setError(errorMessage(error));
     } finally {
-      lock.current = false;
       if (valid() && request === generation.current) setBusy(false);
     }
   }
@@ -214,7 +218,7 @@ export function ChatTools({
   }
   return (
     <>
-      <div className="chat-tools">
+      {!conversationSearch && <div className="chat-tools">
         <button
           type="button"
           className="chat-secondary"
@@ -236,19 +240,20 @@ export function ChatTools({
         >
           Blocked members
         </button>
-      </div>
+      </div>}
       {mode && (
         <Modal
           title={
             mode === "notifications"
               ? "Notifications"
               : mode === "search"
-                ? "Search messages"
+                ? conversationSearch ? "Search this conversation" : "Search messages"
                 : "Blocked members"
           }
           onClose={() => {
             ++generation.current;
             setMode(null);
+            conversationSearch?.onClose();
             setBusy(false);
           }}
         >
@@ -276,6 +281,7 @@ export function ChatTools({
                         className="chat-secondary"
                         onClick={() => {
                           setMode(null);
+                          conversationSearch?.onClose();
                           navigate(
                             `/app/conversations/${notice.data.conversation_id}`,
                           );
@@ -333,6 +339,7 @@ export function ChatTools({
                       setConversationResults([]);
                       setConversationCursor(null);
                       setSearchCursor(null);
+                      setSearched(false);
                     }}
                   />
                 </label>
@@ -341,8 +348,7 @@ export function ChatTools({
                 </button>
               </form>
               <p>
-                Search messages in your current conversations. Use at least two
-                characters.
+                {conversationSearch ? "Search this conversation." : "Search messages and conversations."} Use at least two characters.
               </p>
               {conversationResults.length > 0 && (
                 <>
@@ -362,6 +368,7 @@ export function ChatTools({
                           className="chat-secondary"
                           onClick={() => {
                             setMode(null);
+                            conversationSearch?.onClose();
                             navigate(`/app/conversations/${thread.id}`);
                           }}
                         >
@@ -384,6 +391,7 @@ export function ChatTools({
                       className="chat-secondary"
                       onClick={() => {
                         setMode(null);
+                        conversationSearch?.onClose();
                         navigate(
                           `/app/conversations/${message.conversation_id}`,
                         );
@@ -394,7 +402,7 @@ export function ChatTools({
                   </li>
                 ))}
               </ul>
-              {!busy && query.length >= 2 && !results.length && (
+              {!busy && searched && !results.length && !conversationResults.length && (
                 <p>No matching messages. Try another search.</p>
               )}
               {(searchCursor || conversationCursor) && (

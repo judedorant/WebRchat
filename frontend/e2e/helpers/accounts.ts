@@ -69,9 +69,8 @@ export async function login(page: Page, email: string, password: string) {
 }
 
 export const accountPassword = "StrongPassword123!";
-export async function registerVerified(
+export async function registerAccount(
   page: Page,
-  request: APIRequestContext,
   name: string,
   email: string,
 ) {
@@ -103,12 +102,5 @@ export async function registerVerified(
     await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
     await submit();
   }
-  await expect(page).toHaveURL(/\/verify-email$/);
-  await page.goto(await emailLink(request, email, "/verify-email"));
-  await page
-    .getByRole("button", { name: "Verify email address", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "You’re all set." }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/app$/);
 }

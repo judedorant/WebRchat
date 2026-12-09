@@ -22,6 +22,8 @@ import {
   type User,
 } from "../../lib/auth";
 import { useAuth } from "../../store/auth";
+import { usePreferences, type Theme } from "../../store/preferences";
+import { ProfilePicture } from "./ProfilePicture";
 import "./auth.css";
 
 export function AuthBootstrap({ children }: { children: ReactNode }) {
@@ -63,8 +65,6 @@ export function Protected({
         replace
       />
     );
-  if (verified && !user.email_verified_at)
-    return <Navigate to="/verify-email" replace />;
   if (admin && !user.roles.includes("admin"))
     return (
       <div className="account-loading" role="alert">
@@ -72,6 +72,8 @@ export function Protected({
         <Link to="/app">Return to your account</Link>
       </div>
     );
+  if (verified && !user.email_verified_at)
+    return <Navigate to="/verify-email" replace />;
   return <Outlet />;
 }
 export function GuestOnly() {
@@ -83,7 +85,7 @@ export function GuestOnly() {
       </div>
     );
   return user ? (
-    <Navigate to={user.email_verified_at ? "/app" : "/verify-email"} replace />
+    <Navigate to="/app" replace />
   ) : (
     <Outlet />
   );
@@ -178,11 +180,9 @@ export function SignIn({ register = false }: { register?: boolean }) {
       setUser(result.data);
       const from = (location.state as { from?: string } | null)?.from;
       navigate(
-        from && /^\/(verify-email|settings|app|admin)([/?#]|$)/.test(from)
+        !register && from && /^\/(verify-email|settings|app|admin)([/?#]|$)/.test(from)
           ? from
-          : result.data.email_verified_at
-            ? "/app"
-            : "/verify-email",
+          : "/app",
         { replace: true },
       );
     } catch (e) {
@@ -433,7 +433,7 @@ export function VerifyEmail() {
       intro={
         user?.email_verified_at
           ? "Your email address has been verified."
-          : `We sent a verification link to ${user?.email || "your email address"}.`
+          : `You can verify ${user?.email || "your email address"} from this screen.`
       }
     >
       <Notice error={error} message={message} />
@@ -459,6 +459,9 @@ export function VerifyEmail() {
           >
             Resend verification email
           </button>
+          <p className="field-help">
+            <Link to="/app">Continue to chat</Link>
+          </p>
           <p className="field-help">
             You can update your email in{" "}
             <Link to="/settings">account settings</Link>.
@@ -499,6 +502,7 @@ export function AdminAccess() {
   );
 }
 export function Settings() {
+  const { theme, setTheme } = usePreferences();
   const { user, setUser } = useAuth();
   const [sessions, setSessions] = useState<DeviceSession[]>([]),
     [error, setError] = useState(""),
@@ -545,9 +549,9 @@ export function Settings() {
         const data = await mutate<{ data: User }>("patch", "/profile", values);
         setUser(data.data);
         setMessage(
-          data.data.email_verified_at
-            ? "Profile updated."
-            : "Profile updated. Check your inbox to verify your email.",
+          values.email && !data.data.email_verified_at
+            ? "Profile updated. Check your inbox to verify your email."
+            : "Profile updated.",
         );
       }
       await refreshSessions();
@@ -581,6 +585,7 @@ export function Settings() {
       <div className="settings-grid">
         <section className="card">
           <h2>Profile</h2>
+          {user && <ProfilePicture key={user.id} user={user} />}
           <form onSubmit={(e) => void save(e)}>
             <label>
               Full name
@@ -657,6 +662,17 @@ export function Settings() {
           </form>
         </section>
       </div>
+      <section className="card settings-appearance">
+        <div><h2>Appearance</h2><p>Choose how WebRchat looks on this browser.</p></div>
+        <label>
+          Color theme
+          <select value={theme} onChange={(event) => setTheme(event.target.value as Theme)}>
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </section>
       <section className="card sessions-card">
         <h2>Active sessions</h2>
         <p>Only you can view or revoke these sessions.</p>
@@ -716,7 +732,7 @@ export function AccountNav() {
     <div className="account-nav">
       {user ? (
         <>
-          <Link to={user.email_verified_at ? "/app" : "/verify-email"}>
+          <Link to="/app">
             My account
           </Link>
           <Link to="/settings">Settings</Link>

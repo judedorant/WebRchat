@@ -174,9 +174,9 @@ class GroupTest extends TestCase
     {
         $users = $this->users();
         $id = $this->group($users);
-        $users[3]->forceFill(['email_verified_at' => null])->save();
+        $users[3]->forceFill(['suspended_at' => now()])->save();
         $this->postJson("/api/v1/groups/$id/members", ['member_ids' => [$users[3]->id]])->assertForbidden();
-        $users[3]->forceFill(['email_verified_at' => now()])->save();
+        $users[3]->forceFill(['suspended_at' => null])->save();
         DB::table('user_blocks')->insert(['blocker_id' => $users[3]->id, 'blocked_id' => $users[1]->id]);
         $this->postJson("/api/v1/groups/$id/members", ['member_ids' => [$users[3]->id]])->assertForbidden();
         DB::table('user_blocks')->delete();
@@ -220,7 +220,7 @@ class GroupTest extends TestCase
         $this->getJson('/api/v1/group-notifications?cursor=bad')->assertUnprocessable();
     }
 
-    public function test_group_routes_require_verified_current_accounts_and_cannot_mutate_direct_conversations(): void
+    public function test_group_routes_require_authenticated_current_accounts_and_cannot_mutate_direct_conversations(): void
     {
         $users = $this->users();
         $this->postJson('/api/v1/groups', ['name' => 'No', 'member_ids' => [$users[1]->id]])->assertUnauthorized();
@@ -233,7 +233,7 @@ class GroupTest extends TestCase
         $this->withoutHeader('X-Chat-Account');
         $users[0]->forceFill(['email_verified_at' => null])->save();
         Auth::forgetGuards();
-        $this->postJson('/api/v1/groups', ['name' => 'No', 'member_ids' => [$users[1]->id]])->assertForbidden();
+        $this->postJson('/api/v1/groups', ['name' => 'Unverified group', 'member_ids' => [$users[1]->id]])->assertCreated();
     }
 
     public function test_an_existing_unverified_member_does_not_prevent_new_available_members_joining(): void

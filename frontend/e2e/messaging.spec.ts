@@ -1,11 +1,10 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { registerVerified, site } from "./helpers/accounts";
+import { registerAccount, site } from "./helpers/accounts";
 
 test.use({ baseURL: site });
-test("two verified accounts persist direct messages, reuse pairs and UUIDs, page history, and exclude outsiders", async ({
+test("two newly registered accounts persist direct messages, reuse pairs and UUIDs, page history, and exclude outsiders", async ({
   browser,
-  request,
 }, testInfo) => {
   test.setTimeout(120000);
   const marker = randomUUID().slice(0, 8);
@@ -25,7 +24,7 @@ test("two verified accounts persist direct messages, reuse pairs and UUIDs, page
     [alice, bob, stranger].map(async (person) => {
       const context = await browser.newContext({ baseURL: site });
       const page = await context.newPage();
-      await registerVerified(page, request, person.name, person.email);
+      await registerAccount(page, person.name, person.email);
       await page.goto("/app");
       await expect(
         page.getByRole("heading", { name: "Messages", exact: true }),

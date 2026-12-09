@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import {
+  ArrowDown,
   ArrowLeft,
   ArrowRight,
   ChevronRight,
   CheckCheck,
   CircleHelp,
+  Download,
   FileText,
   Image as ImageIcon,
   Info,
@@ -14,6 +16,7 @@ import {
   MessagesSquare,
   Moon,
   Plus,
+  RotateCw,
   Search,
   Send,
   Settings,
@@ -30,6 +33,7 @@ import { useAuth } from "../../store/auth";
 import { usePreferences } from "../../store/preferences";
 import { useChat } from "./store";
 import { previewConversations, previewMedia } from "./preview";
+import { ConversationDetails } from "./ConversationDetails";
 import { Avatar } from "./Avatar";
 import { PeopleDialog } from "./PeopleDialog";
 import { Modal } from "./Modal";
@@ -40,7 +44,7 @@ import { useMessageReceipts, useInboxDelivery } from "./useMessageReceipts";
 const RichComposer = lazy(() =>
   import("./RichComposer").then((module) => ({ default: module.RichComposer })),
 );
-import { MessageExtras } from "./MessageExtras";
+import { MessageTimeline } from "./MessageTimeline";
 const ChatTools = lazy(() =>
   import("./ChatTools").then((module) => ({ default: module.ChatTools })),
 );
@@ -58,6 +62,17 @@ const GroupDialog = lazy(() =>
 const GroupManager = lazy(() =>
   import("./GroupManager").then((module) => ({ default: module.GroupManager })),
 );
+function conversationTime(value: string) {
+  const date = new Date(value);
+  const now = new Date();
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short", day: "numeric", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric",
+  }).format(date);
+}
+
 export function ChatDashboard() {
   const userId = useAuth((s) => s.user?.id);
   return <ChatWorkspace key={userId ?? "guest"} />;
@@ -77,6 +92,8 @@ function ChatWorkspace() {
     target: Contact;
     messageId?: number;
   } | null>(null);
+  const [searchConversation, setSearchConversation] = useState<number | null>(null);
+  const [historyView, setHistoryView] = useState<{ route?: string; lastVisible?: number } | null>(null);
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupSettingsId, setGroupSettingsId] = useState<number | null>(null);
   const [peopleOpen, setPeopleOpen] = useState(false),
@@ -89,8 +106,9 @@ function ChatWorkspace() {
   const end = useRef<HTMLDivElement>(null),
     searchRef = useRef<HTMLInputElement>(null),
     detailsButton = useRef<HTMLButtonElement>(null);
-  const wide = useWideScreen(),
-    detailsOpen = chat.details ?? wide;
+  const [drawerRoute, setDrawerRoute] = useState<string | null>(null);
+  const wide = useWideScreen();
+  const detailsOpen = wide ? chat.details ?? true : drawerRoute !== null && drawerRoute === conversationId;
   const sample = chat.preview
     ? previewConversations.find((thread) => thread.id === conversationId)
     : undefined;
@@ -134,6 +152,14 @@ function ChatWorkspace() {
     : [];
   const peer = live?.participants.find((person) => person.id !== user?.id);
   const safetyTarget = !sample && !liveGroup ? peer || contact : undefined;
+  const onlineParticipants = live ? direct.realtime.online[live.id] : undefined;
+  const presenceLabel = liveGroup && live
+    ? live.participants.length + " members" + (onlineParticipants ? " / " + onlineParticipants.length + " online" : "")
+    : onlineParticipants
+      ? onlineParticipants.includes(peer?.id ?? 0) ? "Online" : peer?.last_seen_at
+        ? "Offline / Last active " + conversationTime(peer.last_seen_at)
+        : "Offline"
+      : live ? "Direct conversation" : "Member";
   const active =
     sample ||
     (live
@@ -151,6 +177,16 @@ function ChatWorkspace() {
     (file) => file.kind === "image",
   );
   const sharedFiles = sharedAttachments.filter((file) => file.kind !== "image");
+  const sharedLinks = [...new Set(direct.messages.flatMap((message) =>
+    message.deleted_at ? [] : message.body?.match(/https?:\/\/[^\s<>"']+/gi) ?? [],
+  ))].flatMap((value) => {
+    try {
+      const url = new URL(value.replace(/[.,;!?]+$/, ""));
+      return url.username || url.password ? [] : [url.href];
+    } catch {
+      return [];
+    }
+  });
   const routeRef = useRef(conversationId);
   useEffect(() => {
     routeRef.current = conversationId;
@@ -247,13 +283,9 @@ function ChatWorkspace() {
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(() => {
-    if (!hasActive || !detailsOpen) return;
-    if (!wide)
-      document
-        .querySelector<HTMLButtonElement>("#conversation-details button")
-        ?.focus();
+    if (!hasActive || !detailsOpen || !wide) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+      if (event.key === "Escape" && !document.querySelector("dialog[open], :popover-open")) {
         setDetails(false);
         detailsButton.current?.focus();
       }
@@ -278,8 +310,20 @@ function ChatWorkspace() {
     );
     navigate(`/app/conversations/${existing?.id || `contact-${person.id}`}`);
   }
+  async function loadOlder() {
+    const history = historyRoot.current;
+    const anchor = history?.querySelector<HTMLElement>(".chat-message[id]");
+    const top = anchor?.getBoundingClientRect().top;
+    if (!history || !anchor || top === undefined) return void direct.loadHistory(true);
+    await direct.loadHistory(true);
+    requestAnimationFrame(() => {
+      if (anchor.isConnected && historyRoot.current === history)
+        history.scrollTop += anchor.getBoundingClientRect().top - top;
+    });
+  }
   function closeDetails() {
-    chat.setDetails(false);
+    if (wide) chat.setDetails(false);
+    else setDrawerRoute(null);
     detailsButton.current?.focus();
   }
   async function logout() {
@@ -312,6 +356,12 @@ function ChatWorkspace() {
     }
   }
   const selected = (id: string) => conversationId === id;
+  const canSubmitDraft =
+    !sample &&
+    !direct.sending &&
+    !direct.historyLoading &&
+    (!live || live.can_send) &&
+    Boolean(conversationId && chat.drafts[conversationId]?.trim());
   return (
     <div className={`chat-workspace ${conversationId ? "has-selection" : ""}`}>
       <aside className="chat-sidebar" aria-label="Conversations">
@@ -322,23 +372,19 @@ function ChatWorkspace() {
             </span>
             WebRchat<span className="chat-brand-dot">.</span>
           </Link>
-          <span className="chat-personal-label">PERSONAL</span>
         </div>
         <div className="chat-list-heading">
           <div>
             <h1>Messages</h1>
             <span className="chat-message-count">
-              {chat.preview
-                ? "A little inspiration for your inbox"
-                : "Your space for good conversations"}
+              {chat.preview ? "Design preview" : ""}
               {!chat.preview && (
                 <span
                   className="chat-live-status"
                   role="status"
                   aria-label="Live connection"
                 >
-                  {" "}
-                  · {direct.realtime.status}
+                  {direct.realtime.status}
                 </span>
               )}
             </span>
@@ -418,7 +464,7 @@ function ChatWorkspace() {
               disabled={direct.listLoading}
               onClick={() => void direct.loadList()}
             >
-              ↻
+              <RotateCw size={16} />
             </button>
           )}
           {chat.preview && <span className="chat-preview-chip">Preview</span>}
@@ -489,7 +535,7 @@ function ChatWorkspace() {
                         : person?.name || "Unavailable member"
                     }
                     group={thread.type === "group"}
-                    imageUrl={thread.image_url}
+                    imageUrl={thread.image_url || person?.avatar_url}
                   />
                   <span className="chat-thread-copy">
                     <span className="chat-thread-top">
@@ -500,9 +546,7 @@ function ChatWorkspace() {
                       </strong>
                       <time className="chat-thread-time">
                         {thread.last_message_at
-                          ? new Date(
-                              thread.last_message_at,
-                            ).toLocaleDateString()
+                          ? conversationTime(thread.last_message_at)
                           : "New"}
                       </time>
                     </span>
@@ -575,7 +619,7 @@ function ChatWorkspace() {
                   to={`/app/conversations/${id}`}
                   aria-current={selected(id) ? "page" : undefined}
                 >
-                  <Avatar name={person.name} />
+                  <Avatar name={person.name} imageUrl={person.avatar_url} />
                   <span className="chat-thread-copy">
                     <span className="chat-thread-top">
                       <strong>{person.name}</strong>
@@ -636,7 +680,7 @@ function ChatWorkspace() {
               className="chat-self-link"
               aria-label="Open your profile settings"
             >
-              <Avatar name={user?.name || "You"} size="small" />
+              <Avatar name={user?.name || "You"} imageUrl={user?.avatar_url} size="small" />
               <span>
                 <strong>{user?.name}</strong>
                 <small>Personal account</small>
@@ -698,35 +742,26 @@ function ChatWorkspace() {
                 name={active.name}
                 color={sample?.color}
                 group={sample?.kind === "group" || liveGroup}
-                imageUrl={liveGroup ? live?.image_url : undefined}
+                imageUrl={liveGroup ? live?.image_url : peer?.avatar_url || contact?.avatar_url}
               />
               <div className="chat-header-name">
                 <h2>{active.name}</h2>
                 <span role="status" aria-label="Contact presence">
-                  {sample ? (
+                  {typingNames.length ? (
+                    <span>{typingNames.join(", ")} typing…</span>
+                  ) : sample ? (
                     sample.subtitle
                   ) : (
                     <>
                       <ShieldCheck size={12} />{" "}
-                      {liveGroup && live
-                        ? `${live.participants.length} members${direct.realtime.online[live.id] ? ` · ${direct.realtime.online[live.id].length} online` : ""}`
-                        : live
-                          ? direct.realtime.online[live.id]?.includes(
-                              peer?.id || 0,
-                            )
-                            ? "Online"
-                            : direct.realtime.online[live.id]
-                              ? peer?.last_seen_at
-                                ? `Offline · Last active ${new Date(peer.last_seen_at).toLocaleString()}`
-                                : "Offline"
-                              : "Direct conversation"
-                          : "Verified member"}
+                      {presenceLabel}
                     </>
                   )}
                 </span>
               </div>
               {sample && <span className="chat-preview-chip">Sample</span>}
               <div className="chat-header-actions">
+                {live && <button className="chat-icon-button" aria-label="Search this conversation" onClick={() => setSearchConversation(live.id)}><Search size={18} /></button>}
                 {live && (
                   <button
                     className="chat-icon-button"
@@ -734,7 +769,7 @@ function ChatWorkspace() {
                     disabled={direct.historyLoading || direct.sending}
                     onClick={() => void direct.loadHistory()}
                   >
-                    ↻
+                    <RotateCw size={16} />
                   </button>
                 )}
                 <button
@@ -743,7 +778,10 @@ function ChatWorkspace() {
                   aria-label="Conversation details"
                   aria-expanded={detailsOpen}
                   aria-controls="conversation-details"
-                  onClick={() => chat.setDetails(!detailsOpen)}
+                  onClick={() => {
+                    if (wide) chat.setDetails(!detailsOpen);
+                    else setDrawerRoute(detailsOpen ? null : conversationId ?? null);
+                  }}
                 >
                   <Info size={20} />
                 </button>
@@ -778,11 +816,15 @@ function ChatWorkspace() {
                     history.scrollTop -
                     history.clientHeight <
                   80;
+                setHistoryView((current) => {
+                  if (stayAtBottom.current) return current === null ? current : null;
+                  return current?.route === conversationId ? current : { route: conversationId, lastVisible: newestMessageId };
+                });
               }}
             >
               <div className="chat-history-inner">
                 {!sample && direct.historyLoading && (
-                  <p role="status">Loading messages…</p>
+                  <div className="chat-history-loading" role="status" aria-label="Loading messages"><span /><span /><span /></div>
                 )}
                 {!sample && direct.historyError && (
                   <div role="alert">
@@ -799,7 +841,7 @@ function ChatWorkspace() {
                   <button
                     className="chat-secondary"
                     disabled={direct.historyLoading}
-                    onClick={() => void direct.loadHistory(true)}
+                    onClick={() => void loadOlder()}
                   >
                     Load older messages
                   </button>
@@ -814,78 +856,21 @@ function ChatWorkspace() {
                           <p>Your first message will be saved here.</p>
                         </div>
                       )}
-                    {direct.messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={`chat-message ${message.sender?.id === user?.id ? "outgoing" : "incoming"}`}
-                        data-message-id={
-                          message.sender?.id !== user?.id
-                            ? message.id
-                            : undefined
-                        }
-                      >
-                        <div className="chat-message-content">
-                          {liveGroup && message.sender?.id !== user?.id && (
-                            <span className="chat-message-author">
-                              {message.sender?.name || "Former member"}
-                            </span>
-                          )}
-                          {message.reply_to && (
-                            <blockquote className="chat-reply-preview">
-                              Reply to #{message.reply_to.id}:{" "}
-                              {message.reply_to.deleted
-                                ? "Message deleted"
-                                : message.reply_to.body || "Attachment"}
-                            </blockquote>
-                          )}
-                          {message.body && (
-                            <div className="chat-bubble">{message.body}</div>
-                          )}
-                          <MessageExtras
-                            message={message}
-                            userId={user!.id}
-                            canSend={live.can_send}
-                            onUpdate={direct.updateMessage}
-                            onReply={() => {
-                              setReplyDraft({ key: conversationId, message });
-                              document.getElementById("message-draft")?.focus();
-                            }}
-                            onReport={() => {
-                              if (message.sender)
-                                setReport({
-                                  target: message.sender,
-                                  messageId: message.id,
-                                });
-                            }}
-                          />
-                          <div className="chat-message-meta">
-                            {message.edited_at && !message.deleted_at && (
-                              <span>Edited</span>
-                            )}
-                            <time dateTime={message.created_at}>
-                              {new Date(message.created_at).toLocaleString()}
-                            </time>
-                            {message.sender?.id === user?.id && (
-                              <span aria-label="Message status">
-                                {message.receipts?.some(
-                                  (receipt) => receipt.read_at,
-                                )
-                                  ? liveGroup
-                                    ? `Read by ${message.receipts.filter((receipt) => receipt.read_at).length}`
-                                    : "Read"
-                                  : message.receipts?.some(
-                                        (receipt) => receipt.delivered_at,
-                                      )
-                                    ? liveGroup
-                                      ? `Delivered to ${message.receipts.filter((receipt) => receipt.delivered_at).length}`
-                                      : "Delivered"
-                                    : "Saved"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
+                    <MessageTimeline
+                      messages={direct.messages}
+                      conversation={live}
+                      userId={user!.id}
+                      unreadCount={direct.conversations.find((thread) => thread.id === live.id)?.unread_count ?? 0}
+                      onUpdate={direct.updateMessage}
+                      onReply={(message) => {
+                        setReplyDraft({ key: conversationId, message });
+                        document.getElementById("message-draft")?.focus();
+                      }}
+                      onReport={(message) => {
+                        if (message.sender) setReport({ target: message.sender, messageId: message.id });
+                      }}
+                      onImage={setImage}
+                    />
                   </>
                 ) : sample ? (
                   <>
@@ -966,28 +951,22 @@ function ChatWorkspace() {
                       Messages are saved when you send.
                     </p>
                     <span>
-                      <ShieldCheck size={13} /> Verified member
+                      <ShieldCheck size={13} /> Member
                     </span>
                   </div>
                 )}
                 <div ref={end} />
               </div>
             </div>
-            {safetyTarget && user && (
-              <div className="chat-safety-actions">
-                <Suspense fallback={null}>
-                  <BlockButton
-                    userId={user.id}
-                    target={safetyTarget}
-                    onChanged={() => void direct.loadHistory()}
-                  />
-                </Suspense>
-                <button
-                  type="button"
-                  className="chat-secondary"
-                  onClick={() => setReport({ target: safetyTarget })}
-                >
-                  Report member
+            {historyView?.route === conversationId && historyView && (
+              <div className="chat-latest-control">
+                <button className="chat-secondary" onClick={() => {
+                  stayAtBottom.current = true;
+                  setHistoryView(null);
+                  end.current?.scrollIntoView({ block: "end" });
+                }}>
+                  <ArrowDown size={15} />
+                  {historyView.lastVisible !== newestMessageId ? "New messages" : "Back to latest"}
                 </button>
               </div>
             )}
@@ -1021,7 +1000,7 @@ function ChatWorkspace() {
               className="chat-composer"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!sample) void sendMessage();
+                if (canSubmitDraft) void sendMessage();
               }}
             >
               <div className="chat-compose-box">
@@ -1044,6 +1023,17 @@ function ChatWorkspace() {
                         Boolean(e.target.value.trim()),
                       );
                   }}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key !== "Enter" ||
+                      e.shiftKey ||
+                      e.nativeEvent.isComposing ||
+                      window.matchMedia?.("(pointer: coarse)").matches
+                    ) return;
+                    e.preventDefault();
+                    if (!e.repeat && canSubmitDraft)
+                      e.currentTarget.form?.requestSubmit();
+                  }}
                   onBlur={() => {
                     if (direct.savedId)
                       void direct.realtime.indicateTyping(
@@ -1053,7 +1043,7 @@ function ChatWorkspace() {
                   }}
                   placeholder={`Write a draft for ${active.name.split(" ")[0]}…`}
                   maxLength={4000}
-                  rows={2}
+                  rows={1}
                 />
                 <div className="chat-compose-toolbar">
                   <div>
@@ -1094,13 +1084,7 @@ function ChatWorkspace() {
                     className="chat-send"
                     type="submit"
                     aria-label={direct.retry ? "Retry send" : "Send message"}
-                    disabled={
-                      Boolean(sample) ||
-                      direct.sending ||
-                      direct.historyLoading ||
-                      Boolean(live && !live.can_send) ||
-                      !(chat.drafts[conversationId!] || "").trim()
-                    }
+                    disabled={!canSubmitDraft}
                   >
                     <span>
                       {direct.sending
@@ -1215,28 +1199,7 @@ one conversation at a time.`}
         )}
       </section>
       {active && detailsOpen && (
-        <aside
-          id="conversation-details"
-          className="chat-details"
-          aria-label="Conversation details"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") closeDetails();
-          }}
-        >
-          <div className="chat-details-title">
-            <h2>
-              {sample?.kind === "group" || liveGroup
-                ? "Group details"
-                : "Contact details"}
-            </h2>
-            <button
-              className="chat-icon-button"
-              aria-label="Close conversation details"
-              onClick={closeDetails}
-            >
-              <X size={17} />
-            </button>
-          </div>
+        <ConversationDetails wide={wide} title={sample?.kind === "group" || liveGroup ? "Group details" : "Contact details"} onClose={closeDetails}>
           <div className="chat-contact-card">
             <Avatar
               name={active.name}
@@ -1247,11 +1210,7 @@ one conversation at a time.`}
             />
             <h3>{active.name}</h3>
             <span>
-              {sample
-                ? "Sample profile"
-                : live
-                  ? "Conversation participant"
-                  : "Verified member"}
+              {sample ? "Sample profile" : presenceLabel}
             </span>
             <p>{active.bio || "This member hasn’t added a bio yet."}</p>
           </div>
@@ -1262,7 +1221,7 @@ one conversation at a time.`}
               </h3>
               {live.participants.map((member) => (
                 <div className="chat-member" key={member.id}>
-                  <Avatar name={member.name} size="tiny" />
+                  <Avatar name={member.name} imageUrl={member.avatar_url} size="tiny" />
                   <span>
                     {member.name}
                     <small className="group-role-label">
@@ -1320,7 +1279,7 @@ one conversation at a time.`}
                     aria-label={`View image: ${file.name}`}
                     onClick={() => setImage({ src: file.url, alt: file.name })}
                   >
-                    <img src={file.url} alt={file.name} />
+                    <img src={file.url} alt={file.name} loading="lazy" decoding="async" />
                   </button>
                 ))}
               </div>
@@ -1353,17 +1312,10 @@ one conversation at a time.`}
               )
             ) : sharedFiles.length ? (
               sharedFiles.map((file) => (
-                <a
-                  className="chat-shared-file"
-                  key={file.id}
-                  href={file.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <FileText size={19} />
-                  <span>
-                    {file.name} · {Math.ceil(file.size / 1024)} KB
-                  </span>
+                <a className="chat-shared-file" key={file.id} href={file.url} download={file.name}>
+                  <span aria-hidden="true"><FileText size={17} /></span>
+                  <div><strong>{file.name}</strong><small>{Math.ceil(file.size / 1024)} KB</small></div>
+                  <Download size={15} aria-hidden="true" />
                 </a>
               ))
             ) : (
@@ -1372,6 +1324,14 @@ one conversation at a time.`}
               </p>
             )}
           </div>
+          {!sample && (
+            <section className="chat-detail-section">
+              <h3>Shared links <span>{sharedLinks.length} loaded</span></h3>
+              {sharedLinks.length ? sharedLinks.map((url) => (
+                <a className="chat-shared-link" key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>
+              )) : <p className="chat-detail-empty">No links in loaded messages.</p>}
+            </section>
+          )}
           <div className="chat-privacy-note">
             <ShieldCheck size={17} />
             <p>
@@ -1382,7 +1342,28 @@ one conversation at a time.`}
                   : "Your first message starts a private conversation with this member."}
             </p>
           </div>
-        </aside>
+            {safetyTarget && user && (
+              <section className="chat-detail-section chat-privacy">
+                <h3>Privacy and safety</h3>
+                <div className="chat-safety-actions">
+                <Suspense fallback={null}>
+                  <BlockButton
+                    userId={user.id}
+                    target={safetyTarget}
+                    onChanged={() => void direct.loadHistory()}
+                  />
+                </Suspense>
+                <button
+                  type="button"
+                  className="chat-secondary"
+                  onClick={() => setReport({ target: safetyTarget })}
+                >
+                  Report member
+                </button>
+                </div>
+              </section>
+            )}
+        </ConversationDetails>
       )}
       {notice && (
         <div className="chat-notice" role="status">
@@ -1428,6 +1409,13 @@ one conversation at a time.`}
           />
         )}
       </Suspense>
+      {searchConversation === live?.id && live && user && (
+        <Suspense fallback={null}>
+          <ChatTools key={live.id} userId={user.id} version={direct.groupVersion}
+            conversationSearch={{ id: live.id, onClose: () => setSearchConversation(null) }}
+          />
+        </Suspense>
+      )}
       {report && user && (
         <Suspense fallback={null}>
           <ReportDialog
@@ -1446,15 +1434,23 @@ one conversation at a time.`}
       )}
       {image && (
         <Modal
-          title="Sample image"
+          title={sample ? "Sample image" : image.alt}
           className="chat-image-modal"
           onClose={() => setImage(null)}
         >
           <img src={image.src} alt={image.alt} />
-          <p className="chat-dialog-intro">
-            Original illustration for the design preview. No user-uploaded
-            attachment.
-          </p>
+          {!sample && (
+            <div className="chat-lightbox-actions">
+              <a className="chat-secondary" href={image.src} download={image.alt}><Download size={16} /> Download image</a>
+              {sharedImages.length > 1 && [-1, 1].map((step) => (
+                <button className="chat-secondary" type="button" key={step} onClick={() => {
+                  const index = sharedImages.findIndex((file) => file.url === image.src);
+                  const file = sharedImages[(index + step + sharedImages.length) % sharedImages.length];
+                  setImage({ src: file.url, alt: file.name });
+                }}>{step < 0 ? "Previous image" : "Next image"}</button>
+              ))}
+            </div>
+          )}
         </Modal>
       )}
       {helpOpen && (
@@ -1463,7 +1459,7 @@ one conversation at a time.`}
           onClose={() => setHelpOpen(false)}
         >
           <p className="chat-dialog-intro">
-            Your account, profile and sessions are ready. You can find verified
+            Your account, profile and sessions are ready. You can find other
             members and send direct text messages. Conversations and messages
             are saved to your account. New messages appear live, with typing,
             presence and read receipts. Reconnecting catches up from saved

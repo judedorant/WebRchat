@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { site, emailLink, login } from "./helpers/accounts";
 test.use({ baseURL: site });
 
-test("cookie-based account lifecycle, queued email, profile, session revocation and password recovery", async ({
+test("cookie-based account lifecycle, direct chat access, profile, session revocation and password recovery", async ({
   page,
   context,
   browser,
@@ -22,33 +22,31 @@ test("cookie-based account lifecycle, queued email, profile, session revocation 
   await page
     .getByRole("button", { name: "Create account", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/verify-email$/);
-  await expect(
-    page.getByRole("heading", { name: "Check your inbox." }),
-  ).toBeVisible();
-  expect(
-    (
-      await context.request.get(`${site}/api/v1/users`, {
-        headers: { Origin: site },
-      })
-    ).status(),
-  ).toBe(403);
-
-  const verification = await emailLink(request, email, "/verify-email");
-  await page.goto(verification);
-  await page
-    .getByRole("button", { name: "Verify email address", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "You’re all set." }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "Continue to your account" }).click();
+  await expect(page).toHaveURL(/\/app$/);
+  const account = await context.request.get(`${site}/api/v1/me`, { headers: { Origin: site } });
+  expect((await account.json()).data.email_verified_at).toBeNull();
   await expect(
     page.getByRole("heading", { name: "Messages", exact: true }),
   ).toBeVisible();
   await page
     .getByRole("link", { name: "Account settings", exact: true })
     .click();
+  const picture = page.getByRole("form", { name: "Profile picture settings" });
+  const fileInput = picture.getByLabel("Profile picture", { exact: true });
+  await fileInput.setInputFiles({ name: "invalid.svg", mimeType: "image/svg+xml", buffer: Buffer.from("<svg/>") });
+  await picture.getByRole("button", { name: "Upload picture" }).click();
+  await expect(picture.getByRole("alert")).toBeVisible();
+  await fileInput.setInputFiles({
+    name: "avatar.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEnkAAAAASUVORK5CYII=", "base64"),
+  });
+  await picture.getByRole("button", { name: "Upload picture" }).click();
+  await expect(picture.getByRole("status")).toHaveText("Profile picture updated.");
+  const avatar = picture.locator("img");
+  await expect.poll(() => avatar.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const imagePath = (await avatar.getAttribute("src"))!;
+  expect((await request.get(site + imagePath, { headers: { Origin: site } })).status()).toBe(401);
   await page.getByLabel("Full name", { exact: true }).fill("Alex Updated");
   await page
     .getByLabel("About you", { exact: true })
@@ -61,6 +59,10 @@ test("cookie-based account lifecycle, queued email, profile, session revocation 
   await expect(page.getByLabel("Full name", { exact: true })).toHaveValue(
     "Alex Updated",
   );
+  await expect(avatar).toHaveAttribute("src", imagePath);
+  await picture.getByRole("button", { name: "Remove picture" }).click();
+  await expect(picture.getByRole("status")).toHaveText("Profile picture removed.");
+  await expect(picture.getByRole("img", { name: "Profile initials" })).toBeVisible();
 
   const other = await browser.newContext({ baseURL: site });
   try {

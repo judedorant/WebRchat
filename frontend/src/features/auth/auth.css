@@ -306,3 +306,69 @@ textarea {
     flex-wrap: wrap;
   }
 }
+
+.auth-layout {
+  min-height: min(640px, calc(100dvh - 72px));
+  padding-block: clamp(26px, 5vw, 58px);
+}
+.auth-card, .account-page .card {
+  border-radius: var(--ui-radius);
+  color: var(--ui-text);
+}
+.auth-card h2, .account-page h1 { font-size: var(--ui-heading); }
+.account-page .card h2 { font-size: var(--ui-section); }
+.auth-card > p, .account-page label, .auth-card label, .field-help {
+  font-size: var(--ui-secondary);
+}
+.auth-card input, .account-page input, .account-page textarea, .settings-appearance select {
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  border: 1px solid var(--ui-border);
+}
+.auth-card .subtle-link, .account-page a:not(.primary) { color: var(--ui-accent); }
+.auth-card .primary, .account-page .primary { background: var(--ui-primary); color: var(--ui-on-primary); }
+.auth-card .primary:hover, .account-page .primary:hover { background: var(--ui-primary-hover); }
+.form-notice.error { color: var(--ui-danger); }
+.settings-appearance {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-block: 16px;
+}
+.settings-appearance p { color: var(--ui-muted); font-size: var(--ui-secondary); }
+.settings-appearance label { display: grid; gap: 5px; }
+.settings-appearance select { padding: 8px 12px; border-radius: 8px; min-width: 120px; }
+@media (max-width: 760px) {
+  .auth-layout { padding-block: 24px; }
+  .auth-card input, .account-page input, .account-page textarea, .settings-appearance select { font-size: 16px; }
+}
+
+.profile-picture {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-block: 12px 20px;
+  border-bottom: 1px solid var(--ui-border);
+}
+.profile-picture-preview, .profile-picture-preview .chat-avatar {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent);
+  font-size: 24px;
+  font-weight: 650;
+}
+.profile-picture-preview img { width: 100%; height: 100%; object-fit: cover; }
+.profile-picture-controls { flex: 1 1 220px; min-width: 0; }
+.profile-picture-controls label { margin-top: 0; }
+.profile-picture-controls small { display: block; margin-top: 5px; color: var(--ui-muted); }
+.profile-picture-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.profile-picture-controls p { font-size: var(--ui-secondary); margin: 8px 0 0; }
+.profile-picture-error { color: var(--ui-danger); }

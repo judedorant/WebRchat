@@ -26,7 +26,7 @@ function loginForm() {
     <MemoryRouter>
       <Routes>
         <Route path="/" element={<SignIn />} />
-        <Route path="/verify-email" element={<p>Verification required</p>} />
+        <Route path="/app" element={<p>Private workspace</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -46,19 +46,19 @@ describe("authentication screens", () => {
     expect(await screen.findByText("Please sign in")).toBeInTheDocument();
     expect(screen.queryByText("Secret")).not.toBeInTheDocument();
   });
-  it("requires verification before entering the account workspace", () => {
+  it("lets an unverified account enter the workspace", () => {
     useAuth.setState({ user });
     render(
       <MemoryRouter initialEntries={["/app"]}>
         <Routes>
-          <Route element={<Protected verified />}>
+          <Route element={<Protected />}>
             <Route path="/app" element={<p>Private workspace</p>} />
           </Route>
           <Route path="/verify-email" element={<p>Verify first</p>} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByText("Verify first")).toBeInTheDocument();
+    expect(screen.getByText("Private workspace")).toBeInTheDocument();
   });
   it("denies an ordinary user on admin routes", () => {
     useAuth.setState({
@@ -88,7 +88,7 @@ describe("authentication screens", () => {
       target: { value: "StrongPassword123!" },
     });
     fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
-    await screen.findByText("Verification required");
+    await screen.findByText("Private workspace");
     expect(mutate).toHaveBeenCalledWith("post", "/login", {
       email: user.email,
       password: "StrongPassword123!",

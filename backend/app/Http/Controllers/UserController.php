@@ -12,7 +12,7 @@ class UserController extends Controller
     public function index(Request $request)
     {
         $data = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
-        $users = User::whereNotNull('email_verified_at')->whereNull('suspended_at')
+        $users = User::whereNull('suspended_at')
             ->when($data['search'] ?? null, fn ($query, $search) => $query->where('name', 'like', '%'.addcslashes($search, '%_\\').'%'))
             ->orderBy('id')->cursorPaginate(20);
 

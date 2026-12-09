@@ -1,11 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { registerVerified, site } from "./helpers/accounts";
+import { registerAccount, site } from "./helpers/accounts";
 
 test.use({ baseURL: site, actionTimeout: 15000 });
 test("group owners and admins manage members while live removal revokes history and preserves private notices", async ({
   browser,
-  request,
 }, testInfo) => {
   test.setTimeout(180000);
   const marker = randomUUID().slice(0, 8);
@@ -17,7 +16,7 @@ test("group owners and admins manage members while live removal revokes history 
     people.map(async (person) => {
       const context = await browser.newContext({ baseURL: site });
       const page = await context.newPage();
-      await registerVerified(page, request, person.name, person.email);
+      await registerAccount(page, person.name, person.email);
       await page.goto("/app");
       await expect(
         page.getByRole("status", { name: "Live connection" }),

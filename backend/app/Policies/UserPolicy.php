@@ -8,8 +8,8 @@ class UserPolicy
 {
     public function view(User $user, User $target): bool
     {
-        return ! $user->suspended_at && $user->hasVerifiedEmail()
-            && ! $target->suspended_at && $target->hasVerifiedEmail();
+        return ! $user->suspended_at
+            && ! $target->suspended_at;
     }
 
     public function update(User $user, User $target): bool

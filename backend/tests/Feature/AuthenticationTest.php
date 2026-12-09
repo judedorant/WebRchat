@@ -38,14 +38,14 @@ class AuthenticationTest extends TestCase
         $this->postJson('/api/v1/login', ['email' => $user->email, 'password' => self::PASSWORD])->assertOk();
     }
 
-    public function test_registration_creates_only_user_role_hashes_password_and_sends_verification(): void
+    public function test_registration_creates_only_user_role_hashes_password_without_sending_verification(): void
     {
         $this->postJson('/api/v1/register', ['name' => 'Alex', 'email' => 'ALEX@example.test', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD])
             ->assertCreated()->assertJsonPath('data.roles', ['user'])->assertJsonPath('data.email_verified_at', null)->assertJsonMissingPath('data.password')->assertJsonMissingPath('token');
         $user = User::firstOrFail();
         $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
         $this->assertSame('alex@example.test', $user->email);
-        Notification::assertSentTo($user, VerifyEmail::class);
+        Notification::assertNotSentTo($user, VerifyEmail::class);
         $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.id', $user->id);
         $this->assertDatabaseCount('user_sessions', 1);
         $this->assertDatabaseCount('personal_access_tokens', 0);
@@ -108,11 +108,11 @@ class AuthenticationTest extends TestCase
         $this->assertNotNull($user->sessions()->first()->revoked_at);
     }
 
-    public function test_unverified_user_cannot_read_directory_until_signed_verification(): void
+    public function test_unverified_user_can_read_directory_and_optionally_verify(): void
     {
         $user = $this->user(['email_verified_at' => null]);
         $this->login($user);
-        $this->get('/api/v1/users')->assertForbidden()->assertHeader('Content-Type', 'application/json');
+        $this->get('/api/v1/users')->assertOk()->assertHeader('Content-Type', 'application/json');
         $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
         $this->getJson($url)->assertOk();
         $this->assertTrue($user->fresh()->hasVerifiedEmail());

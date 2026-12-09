@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme.css";
 :root {
   font-family:
     Inter,
@@ -12,8 +13,8 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   font-weight: 400;
-  color: #243d37;
-  background: #f8faf7;
+  color: var(--ui-text);
+  background: var(--ui-bg);
 }
 * {
   box-sizing: border-box;
@@ -38,9 +39,12 @@ button:disabled {
   opacity: 0.6;
 }
 button:focus-visible,
-a:focus-visible {
-  outline: 3px solid #66ac86;
-  outline-offset: 5px;
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 3px;
 }
 html {
   scroll-behavior: smooth;

@@ -46,7 +46,7 @@ export function GroupDialog({
     return (
       <PeopleDialog
         title="Choose group members"
-        description="Choose a verified member to add to the group selection."
+        description="Choose a member to add to the group selection."
         excludeIds={members.map((member) => member.id)}
         onClose={() => setPicking(false)}
         onSelect={(person) => {

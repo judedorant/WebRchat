@@ -10,7 +10,7 @@ class ConversationPolicy
 {
     public function view(User $user, Conversation $conversation): bool
     {
-        return ! $user->suspended_at && $user->hasVerifiedEmail()
+        return ! $user->suspended_at
             && Conversation::query()->visibleTo($user)->whereKey($conversation->id)->exists();
     }
 
@@ -28,7 +28,7 @@ class ConversationPolicy
         }
 
         return $conversation->participants()->whereNull('conversation_participants.left_at')
-            ->whereIn('users.id', $ids)->whereNotNull('email_verified_at')->whereNull('suspended_at')->count() === 2
+            ->whereIn('users.id', $ids)->whereNull('suspended_at')->count() === 2
             && ! UserBlock::whereIn('blocker_id', $ids)->whereIn('blocked_id', $ids)->exists();
     }
 

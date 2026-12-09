@@ -127,15 +127,16 @@ class SafetyDiscoveryTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'report.created']);
     }
 
-    public function test_guests_unverified_and_suspended_users_cannot_use_discovery_or_safety_endpoints(): void
+    public function test_discovery_and_safety_require_an_active_account_but_not_verification(): void
     {
         $this->getJson('/api/v1/notifications')->assertUnauthorized();
         $this->getJson('/api/v1/search/messages?q=hello')->assertUnauthorized();
         $user = User::factory()->unverified()->create(['password' => 'StrongPassword123!']);
         $this->login($user);
-        $this->getJson('/api/v1/blocks')->assertForbidden();
-        $this->postJson('/api/v1/reports', [])->assertForbidden();
-        $user->forceFill(['email_verified_at' => now(), 'suspended_at' => now()])->save();
+        $this->getJson('/api/v1/blocks')->assertOk();
+        $this->postJson('/api/v1/reports', [])->assertUnprocessable();
+        $user->forceFill(['suspended_at' => now()])->save();
+        Auth::forgetGuards();
         $this->getJson('/api/v1/notifications')->assertForbidden();
     }
 

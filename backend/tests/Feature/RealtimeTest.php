@@ -87,14 +87,12 @@ class RealtimeTest extends TestCase
         $this->authorize("presence-conversations.$id")->assertForbidden();
     }
 
-    public function test_unverified_suspended_revoked_and_departed_sessions_cannot_subscribe(): void
+    public function test_unverified_members_can_subscribe_but_departed_and_suspended_members_cannot(): void
     {
         [$alice, , $id] = $this->pair();
         $alice->forceFill(['email_verified_at' => null])->save();
         Auth::forgetGuards();
-        $this->authorize("presence-conversations.$id")->assertForbidden();
-        $alice->forceFill(['email_verified_at' => now()])->save();
-        Auth::forgetGuards();
+        $this->authorize("presence-conversations.$id")->assertOk();
         DB::table('conversation_participants')->where('user_id', $alice->id)->update(['left_at' => now()]);
         $this->authorize("presence-conversations.$id")->assertForbidden();
         $alice->forceFill(['suspended_at' => now()])->save();

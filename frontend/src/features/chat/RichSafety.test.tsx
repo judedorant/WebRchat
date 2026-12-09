@@ -278,7 +278,7 @@ it("edits only after confirmation and renders a deleted message without its medi
       onReport={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Edit message 50" }));
+  fireEvent.click(screen.getByText("Edit", { selector: "button" }));
   fireEvent.change(screen.getByLabelText("Edited message"), {
     target: { value: "Updated content" },
   });
@@ -292,7 +292,7 @@ it("edits only after confirmation and renders a deleted message without its medi
     ),
   );
   await waitFor(() => expect(onUpdate).toHaveBeenCalled());
-  fireEvent.click(screen.getByRole("button", { name: "Delete message 50" }));
+  fireEvent.click(screen.getByText("Delete", { selector: "button" }));
   expect(screen.getByText(/Reports already submitted/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
   await waitFor(() =>

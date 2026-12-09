@@ -5,11 +5,15 @@ export function Modal({
   onClose,
   children,
   className = "",
+  id,
+  closeLabel = "Close dialog",
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
+  id?: string;
+  closeLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const headingId = useId();
@@ -30,6 +34,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
+      id={id}
       aria-labelledby={headingId}
       aria-modal="true"
       onKeyDown={(event) => {
@@ -69,13 +74,12 @@ export function Modal({
       <div className="chat-modal-content">
         <div className="chat-modal-heading">
           <div>
-            <span className="chat-overline">WEBRCHAT</span>
             <h2 id={headingId}>{title}</h2>
           </div>
           <button
             type="button"
             className="chat-icon-button"
-            aria-label="Close dialog"
+            aria-label={closeLabel}
             onClick={onClose}
           >
             <X size={20} />

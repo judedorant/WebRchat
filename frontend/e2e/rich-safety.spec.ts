@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { registerVerified, site } from "./helpers/accounts";
+import { registerAccount, site } from "./helpers/accounts";
 test.use({
   baseURL: site,
   actionTimeout: 15000,
@@ -14,7 +14,6 @@ test.use({
 });
 test("private attachments, emoji, reactions, recorded voice, notifications, search, reporting and blocking work across live accounts", async ({
   browser,
-  request,
 }, testInfo) => {
   test.setTimeout(240000);
   const marker = randomUUID().slice(0, 8);
@@ -26,9 +25,8 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
           viewport: { width: 1440, height: 1000 },
         }),
         page = await context.newPage();
-      await registerVerified(
+      await registerAccount(
         page,
-        request,
         `${name} Media ${marker}`,
         `${name.toLowerCase()}-media-${randomUUID()}@example.test`,
       );
@@ -86,6 +84,9 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
         .getByRole("region", { name: "Message history" })
         .getByText(`A reply ${marker}`, { exact: true }),
     ).toBeVisible({ timeout: 15000 });
+    await alice.page
+      .getByRole("button", { name: `More actions for message ${firstId}`, exact: true })
+      .click();
     await alice.page
       .getByRole("button", { name: `Edit message ${firstId}`, exact: true })
       .click();
@@ -229,6 +230,9 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
       .getByRole("button", { name: "Close dialog", exact: true })
       .click();
     await first
+      .getByRole("button", { name: `More actions for message ${firstId}`, exact: true })
+      .click();
+    await first
       .getByRole("button", { name: `Report message ${firstId}`, exact: true })
       .click();
     const report = bob.page.getByRole("dialog", {
@@ -246,6 +250,8 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
     await report
       .getByRole("button", { name: "Close dialog", exact: true })
       .click();
+    const details = bob.page.getByRole("button", { name: "Conversation details", exact: true });
+    if (await details.getAttribute("aria-expanded") !== "true") await details.click();
     await bob.page
       .getByRole("button", { name: "Block member", exact: true })
       .click();
@@ -253,6 +259,8 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
       .getByRole("dialog")
       .getByRole("button", { name: "Confirm block", exact: true })
       .click();
+    const closeDetails = bob.page.getByRole("button", { name: "Close conversation details", exact: true });
+    if (await closeDetails.isVisible()) await closeDetails.click();
     await expect(bob.page.getByLabel("Message draft")).toBeDisabled();
     await expect(alice.page.getByLabel("Message draft")).toBeDisabled({
       timeout: 15000,
@@ -289,6 +297,9 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
         .locator("audio"),
     ).toHaveCount(1);
     await alice.page
+      .getByRole("button", { name: `More actions for message ${firstId}`, exact: true })
+      .click();
+    await alice.page
       .getByRole("button", { name: `Delete message ${firstId}`, exact: true })
       .click();
     await alice.page
@@ -296,9 +307,7 @@ test("private attachments, emoji, reactions, recorded voice, notifications, sear
       .getByRole("button", { name: "Confirm delete", exact: true })
       .click();
     await expect(
-      bob.page
-        .getByRole("region", { name: "Message history" })
-        .getByText("Message deleted", { exact: true }),
+      first.getByText("Message deleted", { exact: true }),
     ).toBeVisible({ timeout: 15000 });
     await expect(
       bob.page.getByRole("status", { name: "Live connection" }),

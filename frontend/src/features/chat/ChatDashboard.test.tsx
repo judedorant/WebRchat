@@ -152,9 +152,7 @@ describe("chat workspace", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Conversation details" }),
     );
-    const panel = screen.getByRole("complementary", {
-      name: "Conversation details",
-    });
+    const panel = screen.getByRole("dialog", { name: "Group details" });
     expect(
       within(panel).getByRole("heading", { name: "Group details" }),
     ).toBeInTheDocument();
@@ -168,7 +166,7 @@ describe("chat workspace", () => {
       screen.getByRole("dialog", { name: "Sample image" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Sample image" })).not.toBeInTheDocument();
   });
   it("uses the verified user directory, excludes self and pages without duplicating contacts", async () => {
     get

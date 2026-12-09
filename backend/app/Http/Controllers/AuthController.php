@@ -9,7 +9,6 @@ use App\Models\Role;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\SessionManager;
-use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -29,7 +28,6 @@ class AuthController extends Controller
             return $user;
         });
         $sessions->login($request, $user);
-        event(new Registered($user));
 
         return (new UserResource($user))->response()->setStatusCode(201);
     }

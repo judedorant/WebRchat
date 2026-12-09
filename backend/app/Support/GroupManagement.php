@@ -83,7 +83,7 @@ class GroupManagement
             Gate::forUser($actor)->authorize('manageRoles', $group);
             $target = $group->participants()->where('users.id', $targetId)->whereNull('conversation_participants.left_at')->firstOrFail();
             abort_if($targetId === $actor->id || $target->pivot->role === 'owner', 409, 'Transfer ownership to another active member before changing the owner role.');
-            abort_if($target->suspended_at || ! $target->hasVerifiedEmail(), 403, 'This member is unavailable.');
+            abort_if($target->suspended_at, 403, 'This member is unavailable.');
             if ($target->pivot->role === $role) {
                 return $group;
             }
@@ -154,7 +154,7 @@ class GroupManagement
     private function availableMembers(array $ids, ?array $groupIds = null): void
     {
         $members = User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
-        abort_unless($members->count() === count($ids) && $members->every(fn (User $user) => $user->hasVerifiedEmail() && ! $user->suspended_at), 403, 'One or more members are unavailable.');
+        abort_unless($members->count() === count($ids) && $members->every(fn (User $user) => ! $user->suspended_at), 403, 'One or more members are unavailable.');
         $all = $groupIds ?? $ids;
         $blocked = UserBlock::where(fn ($blocks) => $blocks->whereIn('blocker_id', $ids)->whereIn('blocked_id', $all))
             ->orWhere(fn ($blocks) => $blocks->whereIn('blocked_id', $ids)->whereIn('blocker_id', $all))->exists();

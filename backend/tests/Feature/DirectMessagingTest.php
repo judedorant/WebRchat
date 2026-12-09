@@ -127,7 +127,7 @@ class DirectMessagingTest extends TestCase
         $this->postJson('/api/v1/conversations', ['recipient_id' => $this->alice->id])->assertUnprocessable();
         $this->postJson('/api/v1/conversations', ['recipient_id' => 99999])->assertForbidden();
         $this->postJson('/api/v1/conversations', ['recipient_id' => $this->bob->id, 'participants' => [1, 2]])->assertUnprocessable();
-        foreach ([['email_verified_at' => null], ['suspended_at' => now()], ['deleted_at' => now()]] as $attributes) {
+        foreach ([['suspended_at' => now()], ['deleted_at' => now()]] as $attributes) {
             $unavailable = User::factory()->create($attributes);
             $this->postJson('/api/v1/conversations', ['recipient_id' => $unavailable->id])->assertForbidden();
         }
@@ -160,7 +160,7 @@ class DirectMessagingTest extends TestCase
         $this->getJson('/api/v1/conversations/99999/messages')->assertNotFound();
     }
 
-    public function test_authentication_verification_suspension_and_rate_limits_apply(): void
+    public function test_authentication_suspension_and_rate_limits_apply(): void
     {
         $id = $this->conversation();
         $this->postJson('/api/v1/logout')->assertNoContent();
@@ -169,9 +169,7 @@ class DirectMessagingTest extends TestCase
         $this->login($this->alice);
         $this->alice->forceFill(['email_verified_at' => null])->save();
         Auth::forgetGuards();
-        $this->getJson('/api/v1/conversations')->assertForbidden();
-        $this->alice->forceFill(['email_verified_at' => now()])->save();
-        Auth::forgetGuards();
+        $this->getJson('/api/v1/conversations')->assertOk();
         for ($i = 0; $i < 60; $i++) {
             $this->postJson("/api/v1/conversations/$id/messages", ['body' => "Text $i", 'client_uuid' => (string) Str::uuid()])->assertCreated();
         }

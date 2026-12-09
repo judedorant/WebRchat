@@ -19,7 +19,7 @@ class DirectMessaging
             $ids = [$sender->id, $recipientId];
             sort($ids);
             $users = User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
-            abort_unless($users->count() === 2 && $users->every(fn (User $user) => $user->hasVerifiedEmail() && ! $user->suspended_at), 403, 'This member is unavailable.');
+            abort_unless($users->count() === 2 && $users->every(fn (User $user) => ! $user->suspended_at), 403, 'This member is unavailable.');
             abort_if(UserBlock::whereIn('blocker_id', $ids)->whereIn('blocked_id', $ids)->exists(), 403, 'This conversation is unavailable.');
             $conversation = Conversation::where('direct_user_low_id', $ids[0])->where('direct_user_high_id', $ids[1])->first();
             if ($conversation) {
@@ -79,13 +79,13 @@ class DirectMessaging
         $conversation->setAttribute('can_manage', $conversation->type === 'group' && in_array($role, ['owner', 'admin'], true));
         $conversation->setAttribute('can_manage_roles', $conversation->type === 'group' && $role === 'owner');
         if ($conversation->type === 'group') {
-            $conversation->setAttribute('can_send', $role !== null && ! $user->suspended_at && $user->hasVerifiedEmail());
+            $conversation->setAttribute('can_send', $role !== null && ! $user->suspended_at);
 
             return $conversation;
         }
         $ids = [$conversation->direct_user_low_id, $conversation->direct_user_high_id];
         $conversation->setAttribute('can_send', $conversation->participants->count() === 2
-            && $conversation->participants->every(fn (User $member) => ! $member->pivot->left_at && ! $member->suspended_at && $member->hasVerifiedEmail())
+            && $conversation->participants->every(fn (User $member) => ! $member->pivot->left_at && ! $member->suspended_at)
             && ! ($blocked ?? UserBlock::whereIn('blocker_id', $ids)->whereIn('blocked_id', $ids)->exists()));
 
         return $conversation;

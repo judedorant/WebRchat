@@ -1,11 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { registerVerified, site } from "./helpers/accounts";
+import { registerAccount, site } from "./helpers/accounts";
 
 test.use({ baseURL: site });
 test("Reverb delivers live messages, typing, presence and visible-only receipts, then catches up and retries safely", async ({
   browser,
-  request,
 }, testInfo) => {
   test.setTimeout(180000);
   const marker = randomUUID().slice(0, 8);
@@ -20,9 +19,8 @@ test("Reverb delivers live messages, typing, presence and visible-only receipts,
             frames.push(String(payload)),
           ),
         );
-      await registerVerified(
+      await registerAccount(
         page,
-        request,
         `${name} Live ${marker}`,
         `${name.toLowerCase()}-live-${randomUUID()}@example.test`,
       );
@@ -43,11 +41,13 @@ test("Reverb delivers live messages, typing, presence and visible-only receipts,
       .getByRole("dialog")
       .getByRole("button", { name: new RegExp(`Bob Live ${marker}`) })
       .click();
-    await alice.page.getByLabel("Message draft").fill(`First live ${marker}`);
-    await alice.page
-      .getByRole("button", { name: "Send message", exact: true })
-      .click();
-    await expect(alice.page).toHaveURL(/\/app\/conversations\/\d+$/);
+    const firstDraft = alice.page.getByLabel("Message draft");
+    await firstDraft.fill(`First live ${marker}`);
+    await firstDraft.press("End");
+    await firstDraft.press("Shift+Enter");
+    await expect(firstDraft).toHaveValue(`First live ${marker}\n`);
+    await firstDraft.press("Enter");
+    await expect(alice.page).toHaveURL(/\/app\/conversations\/\d+$/, { timeout: 15000 });
     const id = new URL(alice.page.url()).pathname.split("/").at(-1)!;
     await bob.page
       .getByRole("list", { name: "Conversation list" })
@@ -60,14 +60,29 @@ test("Reverb delivers live messages, typing, presence and visible-only receipts,
     await expect(
       bHistory.getByText(`First live ${marker}`, { exact: true }),
     ).toBeVisible();
+    const moreActions = bHistory.getByRole("button", {
+      name: /^More actions for message /,
+    }).first();
+    await moreActions.click();
+    const copyText = bHistory.getByRole("button", { name: "Copy text" });
+    await expect(copyText).toBeVisible();
+    await expect(bHistory.getByRole("button", { name: /^Report message / })).toBeVisible();
+    await bob.page.keyboard.press("Escape");
+    await expect(copyText).toBeHidden();
+    await bob.page.getByRole("button", { name: "Search this conversation", exact: true }).click();
+    const scopedSearch = bob.page.getByRole("dialog", { name: "Search this conversation" });
+    await scopedSearch.getByLabel("Message search").fill(marker);
+    await scopedSearch.getByRole("button", { name: "Search history" }).click();
+    await expect(scopedSearch.getByText(`First live ${marker}`, { exact: true })).toBeVisible({ timeout: 15000 });
+    await scopedSearch.getByRole("button", { name: "Close dialog" }).click();
     await expect(aHistory.getByLabel("Message status").first()).toHaveText(
       "Read",
       { timeout: 15000 },
     );
-    await expect(alice.page.getByText("Online", { exact: true })).toBeVisible({
+    await expect(alice.page.getByRole("status", { name: "Contact presence" })).toHaveText("Online", {
       timeout: 15000,
     });
-    await expect(bob.page.getByText("Online", { exact: true })).toBeVisible({
+    await expect(bob.page.getByRole("status", { name: "Contact presence" })).toHaveText("Online", {
       timeout: 15000,
     });
 

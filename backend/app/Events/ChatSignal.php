@@ -35,7 +35,7 @@ class ChatSignal implements ShouldBroadcast, ShouldDispatchAfterCommit
         }
 
         return UserSession::whereNotIn('user_id', $blocked)->whereNull('revoked_at')->where('expires_at', '>', now())
-            ->whereHas('user', fn ($users) => $users->whereNotNull('email_verified_at')->whereNull('suspended_at')
+            ->whereHas('user', fn ($users) => $users->whereNull('suspended_at')
                 ->where(fn ($memberships) => $memberships->whereHas('conversations', fn ($conversations) => $conversations->where('conversations.id', $this->conversationId)->whereNull('conversation_participants.left_at'))->orWhereIn('users.id', $this->notifyUserIds)))
             ->get(['id', 'user_id'])->map(fn (UserSession $session) => new PrivateChannel("users.{$session->user_id}.sessions.{$session->id}"))->all();
     }

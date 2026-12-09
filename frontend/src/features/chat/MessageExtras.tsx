@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { Download, FileText, Copy, Ellipsis, Flag, Pencil, Reply, Smile, Trash2 } from "lucide-react";
 import { mutate, errorMessage } from "../../lib/auth";
 import { useAuth } from "../../store/auth";
 import type { SavedMessage } from "./useDirectMessaging";
@@ -11,6 +12,7 @@ export function MessageExtras({
   onUpdate,
   onReport,
   onReply,
+  onImage,
 }: {
   message: SavedMessage;
   userId: number;
@@ -18,6 +20,7 @@ export function MessageExtras({
   onUpdate: (message: SavedMessage) => void;
   onReport: () => void;
   onReply?: () => void;
+  onImage?: (image: { src: string; alt: string }) => void;
 }) {
   const [picker, setPicker] = useState(false),
     [busy, setBusy] = useState(false),
@@ -47,6 +50,8 @@ export function MessageExtras({
   const [action, setAction] = useState<"edit" | "delete" | null>(null);
   const [body, setBody] = useState("");
   const actionLock = useRef(false);
+  const menuId = useId();
+  const menu = useRef<HTMLDivElement>(null);
   async function change() {
     if (actionLock.current || !action) return;
     actionLock.current = true;
@@ -76,99 +81,161 @@ export function MessageExtras({
   message.reactions?.forEach((item) =>
     counts.set(item.emoji, (counts.get(item.emoji) ?? 0) + 1),
   );
+  const ownMessage = message.sender?.id === userId;
+  async function copyMessage() {
+    try {
+      await navigator.clipboard.writeText(message.body ?? "");
+      menu.current?.hidePopover?.();
+      setError("");
+    } catch {
+      menu.current?.hidePopover?.();
+      setError("Could not copy the message.");
+    }
+  }
   return (
     <div className="chat-message-extras">
-      {message.attachments?.map((file) => (
-        <div key={file.id} className="chat-attachment">
-          {file.kind === "image" && (
-            <a href={file.url} target="_blank" rel="noreferrer">
-              <img src={file.url} alt={file.name} loading="lazy" />
-            </a>
-          )}
-          {file.kind === "voice" && (
-            <audio
-              controls
-              preload="none"
-              src={file.url}
-              aria-label={`Voice message: ${file.name}`}
-            />
-          )}
-          <a href={file.url} target="_blank" rel="noreferrer">
-            {file.name} · {Math.ceil(file.size / 1024)} KB
-          </a>
+      <div className="chat-message-row">
+        <div className="chat-message-payload">
+          {message.body && <div className="chat-bubble">{message.body}</div>}
+          {message.attachments?.map((file) => (
+            <div key={file.id} className="chat-attachment">
+              {file.kind === "image" && (
+                onImage ? (
+                  <button className="chat-attachment-preview" type="button" aria-label={`View image: ${file.name}`} onClick={() => onImage({ src: file.url, alt: file.name })}>
+                    <AttachmentImage src={file.url} name={file.name} />
+                  </button>
+                ) : (
+                  <a href={file.url} target="_blank" rel="noreferrer">
+                    <AttachmentImage src={file.url} name={file.name} />
+                  </a>
+                )
+              )}
+              {file.kind === "voice" && (
+                <audio
+                  controls
+                  preload="none"
+                  src={file.url}
+                  aria-label={`Voice message: ${file.name}`}
+                />
+              )}
+              <a className="chat-attachment-download" href={file.url} download={file.name}>
+                <FileText size={16} aria-hidden="true" />
+                <span>{file.name} · {Math.ceil(file.size / 1024)} KB</span>
+                <Download size={15} aria-hidden="true" />
+              </a>
+            </div>
+          ))}
         </div>
-      ))}
-      <div className="chat-reaction-actions">
-        {canSend && onReply && (
+        <div className="chat-message-tools">
           <button
             type="button"
-            aria-label={`Reply to message ${message.id}`}
-            onClick={onReply}
+            disabled={!canSend || busy}
+            aria-label={`React to message ${message.id}`}
+            aria-expanded={picker}
+            onClick={() => setPicker(!picker)}
           >
-            Reply
+            <Smile size={16} aria-hidden="true" />
           </button>
-        )}
-        {message.sender?.id === userId && (
-          <>
-            {canSend && (message.type === "text" || !message.type) && (
-              <button
-                type="button"
-                aria-label={`Edit message ${message.id}`}
-                onClick={() => {
-                  setBody(message.body || "");
-                  setAction("edit");
-                  setError("");
-                }}
-              >
-                Edit
-              </button>
-            )}
+          {canSend && onReply && (
             <button
               type="button"
-              aria-label={`Delete message ${message.id}`}
-              onClick={() => {
-                setAction("delete");
-                setError("");
-              }}
+              aria-label={`Reply to message ${message.id}`}
+              onClick={onReply}
             >
-              Delete
+              <Reply size={16} aria-hidden="true" />
             </button>
-          </>
-        )}
-        {[...counts].map(([value, count]) => (
-          <button
-            type="button"
-            key={value}
-            disabled={!canSend || busy}
-            aria-label={`${value} reaction, ${count}`}
-            aria-pressed={message.reactions?.some(
-              (item) => item.emoji === value && item.user_id === userId,
-            )}
-            onClick={() => void react(value)}
-          >
-            {value} {count}
-          </button>
-        ))}
-        <button
-          type="button"
-          disabled={!canSend || busy}
-          aria-label={`React to message ${message.id}`}
-          onClick={() => setPicker(!picker)}
-        >
-          React
-        </button>
-        {message.sender && message.sender.id !== userId && (
-          <button
-            type="button"
-            aria-label={`Report message ${message.id}`}
-            onClick={onReport}
-          >
-            Report
-          </button>
-        )}
+          )}
+          {(message.body || message.sender) && (
+            <>
+              <button
+                type="button"
+                aria-label={`More actions for message ${message.id}`}
+                popoverTarget={menuId}
+              >
+                <Ellipsis size={16} aria-hidden="true" />
+              </button>
+              <div
+                className="chat-message-menu"
+                id={menuId}
+                popover="auto"
+                ref={menu}
+              >
+                <time dateTime={message.created_at}>
+                  {new Date(message.created_at).toLocaleString()}
+                </time>
+                {message.body && (
+                  <button type="button" onClick={() => void copyMessage()}>
+                    Copy text <Copy size={15} aria-hidden="true" />
+                  </button>
+                )}
+                {ownMessage && (
+                  <>
+                    {canSend && (message.type === "text" || !message.type) && (
+                      <button
+                        type="button"
+                        aria-label={`Edit message ${message.id}`}
+                        onClick={() => {
+                          menu.current?.hidePopover?.();
+                          setBody(message.body || "");
+                          setAction("edit");
+                          setError("");
+                        }}
+                      >
+                        Edit <Pencil size={15} aria-hidden="true" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="chat-message-menu-danger"
+                      aria-label={`Delete message ${message.id}`}
+                      onClick={() => {
+                        menu.current?.hidePopover?.();
+                        setAction("delete");
+                        setError("");
+                      }}
+                    >
+                      Delete <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </>
+                )}
+                {message.sender && !ownMessage && (
+                  <button
+                    type="button"
+                    className="chat-message-menu-danger"
+                    aria-label={`Report message ${message.id}`}
+                    onClick={() => {
+                      menu.current?.hidePopover?.();
+                      onReport();
+                    }}
+                  >
+                    Report <Flag size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
+      {counts.size > 0 && (
+        <div className="chat-reaction-actions">
+          {[...counts].map(([value, count]) => (
+            <button
+              type="button"
+              key={value}
+              disabled={!canSend || busy}
+              aria-label={`${value} reaction, ${count}`}
+              aria-pressed={message.reactions?.some(
+                (item) => item.emoji === value && item.user_id === userId,
+              )}
+              onClick={() => void react(value)}
+            >
+              {value} {count}
+            </button>
+          ))}
+        </div>
+      )}
       {picker && (
-        <div role="group" aria-label="Reaction choices">
+        <div className="chat-reaction-picker" role="group" aria-label="Reaction choices">
           {emoji.map((value) => (
             <button
               key={value}
@@ -223,4 +290,11 @@ export function MessageExtras({
       {!action && error && <p role="alert">{error}</p>}
     </div>
   );
+}
+
+function AttachmentImage({ src, name }: { src: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed
+    ? <span className="chat-attachment-fallback">Image unavailable</span>
+    : <img src={src} alt={name} loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }

@@ -289,7 +289,7 @@ function AppFrame() {
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
-          <Route element={<Protected verified />}>
+          <Route element={<Protected />}>
             <Route path="/app" element={<ChatDashboard />} />
             <Route
               path="/app/conversations/:conversationId"

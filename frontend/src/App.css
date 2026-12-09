@@ -1,23 +1,16 @@
 .app {
-  --bg: #f8faf7;
-  --card: #fff;
-  --text: #243d37;
-  --muted: #74817b;
-  --border: #e3e9e2;
-  min-height: 100vh;
+  --bg: var(--ui-bg);
+  --card: var(--ui-surface);
+  --text: var(--ui-text);
+  --muted: var(--ui-muted);
+  --border: var(--ui-border);
+  min-height: 100dvh;
   background: var(--bg);
   color: var(--text);
   padding: 0 6.5%;
 }
-.theme-dark {
-  --bg: #142720;
-  --card: #1b3229;
-  --text: #ecf3ec;
-  --muted: #a0b5a7;
-  --border: #33483c;
-}
 header {
-  height: 100px;
+  height: 72px;
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--border);
@@ -32,7 +25,7 @@ header {
 }
 .brand-icon {
   display: flex;
-  background: #245d45;
+  background: var(--ui-primary);
   color: #fff;
   padding: 10px;
   border-radius: 13px;

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   accountPassword,
   login,
-  registerVerified,
+  registerAccount,
   site,
 } from "./helpers/accounts";
 
@@ -17,13 +17,12 @@ const recipient = {
   name: `Riley Morgan ${marker}`,
   email: `e2e-${randomUUID()}@example.test`,
 };
-test.beforeAll(async ({ browser, request }) => {
+test.beforeAll(async ({ browser }) => {
   for (const person of [sender, recipient]) {
     const context = await browser.newContext({ baseURL: site });
     try {
-      await registerVerified(
+      await registerAccount(
         await context.newPage(),
-        request,
         person.name,
         person.email,
       );
@@ -108,7 +107,7 @@ test("desktop preview has searchable routes, group details, image preview and an
   await page.getByRole("button", { name: "All", exact: true }).click();
   await list.getByRole("link", { name: /Maya Chen/ }).click();
   await expect(page.getByLabel("Message draft", { exact: true })).toHaveValue(
-    "A private temporary draft\n",
+    "A private temporary draft",
   );
   expect(writes).toEqual([]);
   await page.getByRole("button", { name: "Exit preview", exact: true }).click();
@@ -116,7 +115,7 @@ test("desktop preview has searchable routes, group details, image preview and an
   await expect(page.getByText("A fresh start")).toBeVisible();
 });
 
-test("new-message dialog uses real verified profiles and a reload restores only the public contact", async ({
+test("new-message dialog uses real member profiles and a reload restores only the public contact", async ({
   page,
 }) => {
   await page.getByRole("button", { name: "New message", exact: true }).click();
@@ -179,8 +178,8 @@ test("mobile navigation, dark mode, responsive details and dialog keyboard contr
     .getByRole("button", { name: "Conversation details", exact: true })
     .click();
   await expect(
-    page.getByRole("complementary", {
-      name: "Conversation details",
+    page.getByRole("dialog", {
+      name: "Contact details",
       exact: true,
     }),
   ).toBeVisible();

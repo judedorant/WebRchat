@@ -15,7 +15,7 @@ export function PeopleDialog({
   onSelect,
   excludeIds = [],
   title = "New message",
-  description = "Find a verified member and start a private conversation.",
+  description = "Find a member and start a private conversation.",
 }: {
   title?: string;
   description?: string;
@@ -135,7 +135,7 @@ export function PeopleDialog({
                 key={person.id}
                 onClick={() => onSelect(person)}
               >
-                <Avatar name={person.name} />
+                <Avatar name={person.name} imageUrl={person.avatar_url} />
                 <span>
                   <strong>{person.name}</strong>
                   <small>{person.bio || "Verified member"}</small>
@@ -165,7 +165,7 @@ export function PeopleDialog({
                 <p>
                   {search.trim()
                     ? "Try a different name."
-                    : "Other verified accounts will appear here."}
+                    : "Other accounts will appear here."}
                 </p>
               </div>
             )}

@@ -16,7 +16,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token', 'auth_version'])]
+#[Hidden(['password', 'remember_token', 'auth_version', 'avatar_path'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -36,6 +36,13 @@ class User extends Authenticatable implements MustVerifyEmail
             'suspended_at' => 'datetime',
             'auth_version' => 'integer',
         ];
+    }
+
+    public function profilePictureUrl(): ?string
+    {
+        return $this->avatar_path
+            ? '/api/v1/users/'.$this->id.'/picture?v='.substr(hash('sha256', $this->avatar_path), 0, 16)
+            : null;
     }
 
     public function roles(): BelongsToMany

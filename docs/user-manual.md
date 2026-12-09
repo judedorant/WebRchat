@@ -176,21 +176,16 @@ docker compose up -d --wait
 
 Keep your existing `.env` files and application key. Review release instructions for any newly required configuration.
 
-## 3. Create and verify your account
+## 3. Create your account
 
 1. Open http://localhost:5173.
 2. Choose **Get started** or **Create account**.
 3. Enter your full name, email address, password and password confirmation.
 4. Use a password with at least 12 characters, upper- and lowercase letters, and a number.
 5. Select **Create account**.
-6. Open http://localhost:8026 in the same browser.
-7. Find the verification email addressed to your new account.
-8. Follow its link and select **Verify email address**.
-9. Select **Continue to your account**.
+6. The chat workspace opens immediately.
 
-The local inbox captures development email instead of sending it to your normal mailbox. Keep it private because it contains account verification and recovery links.
-
-You must verify your account before using chats and the member directory. If a verification link expires, request a new verification email from the verification screen.
+The local inbox captures development email. Keep it private because it contains account verification and recovery links.
 
 To sign in later, use your registered email and password. There is no default user or administrator password.
 
@@ -200,7 +195,7 @@ To sign in later, use your registered email and password. There is no default us
 | --- | --- |
 | Conversation list | Opens your saved conversations |
 | Search conversations | Filters the conversations already loaded in the sidebar |
-| New message / plus icon | Finds a verified member and opens a conversation draft |
+| New message / plus icon | Finds a member and opens a conversation draft |
 | New group | Creates a group with selected members |
 | All, Unread, Groups | Filters the conversation list |
 | Notifications | Shows your private message and membership updates |
@@ -227,7 +222,7 @@ A new real account normally starts with an empty conversation list.
 ### Start a direct conversation
 
 1. Select **New message**.
-2. Search for another verified member by name.
+2. Search for another member by name.
 3. Select that member.
 4. Write in **Message draft**.
 5. Select **Send**.
@@ -378,7 +373,7 @@ Reports are stored for review. The administration/moderation workflow is schedul
 
 Open **Account settings** using the gear icon.
 
-- **Profile:** Edit your name, email or **About you**, then select **Save profile**. Changing your email requires your current password, requires verification again and signs out other sessions.
+- **Profile:** Edit your name, email or **About you**, then select **Save profile**. Changing your email requires your current password, sends an optional verification email and signs out other sessions.
 - **Password:** Enter your current and new passwords, confirm the new password, then select **Update password**. Other sessions are signed out.
 - **Active sessions:** Review your devices. Select **Sign out** beside another session, or **Sign out all other sessions**.
 - **Sign out:** Use the account sign-out control to end your current session. Unsent drafts are cleared.
@@ -400,7 +395,7 @@ If you forget your password, choose **Forgot your password?** on the sign-in scr
 | No verification/reset email appears | Check the local inbox at port 8026 and verify that `queue` and `mailpit` are running. Check the recipient address and request a fresh email if needed. |
 | Session expired / CSRF error | Reload the page and sign in again if needed. Use `localhost` consistently rather than switching to `127.0.0.1`. |
 | Too many attempts | Wait before retrying. Repeated clicks can extend the time until another attempt is allowed. |
-| Cannot find a member | They must have a verified, available account. Search by name; a new installation has no sample user accounts. |
+| Cannot find a member | They must have an active account. Search by name; a new installation has no sample user accounts. |
 | Send is disabled | Exit design preview, verify your account, and check whether the conversation is blocked/unavailable or a previous send is awaiting retry. |
 | Messages stop arriving live | Check the connection indicator. Restore your connection, wait for recovery, or use refresh controls. |
 | Microphone does not work | Allow microphone access in browser/site settings; use localhost/HTTPS and a supported browser, or attach an audio file. |
