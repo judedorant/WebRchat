@@ -471,36 +471,7 @@ export function VerifyEmail() {
     </AuthCard>
   );
 }
-export function AdminAccess() {
-  const [state, setState] = useState("Checking server authorization…");
-  useEffect(() => {
-    let mounted = true;
-    api
-      .get("/admin/access")
-      .then(() => {
-        if (mounted)
-          setState(
-            "Administrator access verified. Moderation tools arrive in Phase 9.",
-          );
-      })
-      .catch(() => {
-        if (mounted) setState("Access denied by the server.");
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  return (
-    <section className="account-page">
-      <span className="overline">ADMINISTRATION</span>
-      <h1>Platform access.</h1>
-      <p role="status">{state}</p>
-      <p>
-        Administrator status does not grant access to private conversations.
-      </p>
-    </section>
-  );
-}
+export { AdminDashboard as AdminAccess } from "./AdminDashboard";
 export function Settings() {
   const { theme, setTheme } = usePreferences();
   const { user, setUser } = useAuth();
@@ -581,6 +552,7 @@ export function Settings() {
     <section className="account-page">
       <span className="overline">PERSONAL SETTINGS</span>
       <h1>Your account, your space.</h1>
+      {user?.roles.includes("admin") && <Link className="outline-button" to="/admin">Open administration</Link>}
       <Notice error={error} message={message} />
       <div className="settings-grid">
         <section className="card">

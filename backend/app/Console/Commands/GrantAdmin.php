@@ -21,16 +21,21 @@ class GrantAdmin extends Command
 
             return self::FAILURE;
         }
-        $user = User::where('email', mb_strtolower($this->argument('email')))->whereNull('suspended_at')->whereNotNull('email_verified_at')->first();
-        if (! $user) {
+        $granted = DB::transaction(function () {
+            $user = User::where('email', mb_strtolower($this->argument('email')))->whereNull('suspended_at')->whereNotNull('email_verified_at')->lockForUpdate()->first();
+            if (! $user) {
+                return false;
+            }
+            $user->roles()->syncWithoutDetaching([Role::firstOrCreate(['name' => 'admin'])->id]);
+            Audit::record('role.admin_granted_by_cli', null, ['target_user_id' => $user->id]);
+
+            return true;
+        });
+        if (! $granted) {
             $this->error('No active, verified account found.');
 
             return self::FAILURE;
         }
-        DB::transaction(function () use ($user) {
-            $user->roles()->syncWithoutDetaching([Role::firstOrCreate(['name' => 'admin'])->id]);
-            Audit::record('role.admin_granted_by_cli', null, ['target_user_id' => $user->id]);
-        });
         $this->info('Administrator role granted. No conversation membership or message access was granted.');
 
         return self::SUCCESS;

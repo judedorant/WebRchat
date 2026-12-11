@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
+use App\Models\PlatformSetting;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Audit;
@@ -18,6 +19,7 @@ class AuthController extends Controller
 {
     public function register(RegisterRequest $request, SessionManager $sessions)
     {
+        abort_unless(PlatformSetting::registrationOpen(), 403, 'Account registration is currently closed.');
         $user = DB::transaction(function () use ($request) {
             $user = User::create([...$request->safe()->only(['name', 'email']), 'password' => Hash::make($request->validated('password'))]);
             $user->refresh();

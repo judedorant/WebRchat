@@ -64,13 +64,13 @@ Register and verify an account normally. From the project directory, an operator
 docker compose exec backend php artisan app:grant-admin your-address@example.com
 ```
 
-Reload the app to refresh the frontend role state, then visit `/admin`. Production requires `--force` as an explicit role-change flag. Grants are idempotent, audited, and require an active verified account. No admin is seeded and clients cannot submit role/verification/suspension fields. This role grants no conversation membership and no private message-read policy. Full administration/moderation arrives in Phase 9.
+Reload the app to refresh the frontend role state, then visit `/admin`. Production requires `--force` as an explicit role-change flag. Grants are idempotent, audited, and require an active verified account. No admin is seeded and clients cannot submit role/verification/suspension fields. This role grants no conversation membership and no private message-read policy. Use the administration console to review reported evidence, suspend or reactivate member accounts, and manage registration.
 
 ## Production configuration
 
 Set APP_ENV=production, APP_DEBUG=false, stable APP_KEY, HTTPS APP_URL/FRONTEND_URL, SESSION_SECURE_COOKIE=true, the exact SANCTUM_STATEFUL_DOMAINS (host plus port where relevant), and a real SMTP provider. CORS permits only the configured FRONTEND_URL with credentials. Set TRUSTED_PROXIES only to known ingress/proxy IPs or CIDRs; leave it empty when there is no trusted reverse proxy. Confirm real client IP and HTTPS forwarding before relying on per-IP rate limits or signed links. Configure the gateway/ingress to preserve the trusted HTTPS scheme; the Phase 1 production template does not terminate TLS itself. Do not trust arbitrary forwarded headers or use '*' as a shortcut.
 
-Mailpit, development credentials, local-only browser tests and the frontend development server are not production services. Production runtime deployment, real SMTP, TLS ingress and load testing remain unverified; follow deployment.md before a public launch. Admin suspension/reactivation actions and their all-session revocation belong to Phase 9; current middleware rejects suspended accounts and invalidates a session when it is used while suspended.
+Mailpit, development credentials, local-only browser tests and the frontend development server are not production services. Production runtime deployment, real SMTP, TLS ingress and load testing remain unverified; follow deployment.md before a public launch. Suspension revokes all device sessions immediately for subsequent requests. Reactivated accounts must sign in again.
 
 ## Validation
 

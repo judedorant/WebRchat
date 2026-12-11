@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdministrationController;
 use App\Http\Controllers\AttachmentController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BlockController;
@@ -85,6 +86,15 @@ Route::prefix('v1')->group(function () {
         Route::post('conversations/{conversation}/messages', [MessageController::class, 'store'])->whereNumber('conversation')->middleware('throttle:messages');
         Route::get('users', [UserController::class, 'index'])->middleware('throttle:60,1');
         Route::get('users/{user}', [UserController::class, 'show'])->whereNumber('user');
-        Route::get('admin/access', fn (Request $request) => response()->json(['data' => ['role' => 'admin', 'message' => 'Administrator access verified. Moderation tools arrive in Phase 9.']]))->middleware(['verified', 'role:admin']);
+        Route::prefix('admin')->middleware(['verified', 'role:admin', 'throttle:60,1'])->group(function () {
+            Route::get('access', [AdministrationController::class, 'overview']);
+            Route::get('reports', [AdministrationController::class, 'reports']);
+            Route::get('reports/{report}', [AdministrationController::class, 'report'])->whereNumber('report');
+            Route::patch('reports/{report}', [AdministrationController::class, 'review'])->whereNumber('report');
+            Route::get('members', [AdministrationController::class, 'members']);
+            Route::patch('members/{user}', [AdministrationController::class, 'accountStatus'])->whereNumber('user');
+            Route::put('settings', [AdministrationController::class, 'settings']);
+            Route::get('audit', [AdministrationController::class, 'auditTrail']);
+        });
     });
 });

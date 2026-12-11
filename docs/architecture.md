@@ -46,7 +46,7 @@ Soft deletes preserve references. Hard-deletion/retention workflows must deliber
 
 ## Privacy and moderation
 
-Administrators must not receive implicit membership or arbitrary message-read privileges. Reports now preserve selected message evidence; Phase 9 will permit moderators to review only that evidence through an audited, report-scoped policy. Record moderator, report ID, action, reason and time; limit retention and avoid copying entire conversations to audit metadata. Resolve report state with an explicit action. Private channels, downloads, edits and deletions must authorize independently. Existing middleware denies suspended accounts; Phase 9 adds administrative suspension/reactivation controls.
+Administrators must not receive implicit membership or arbitrary message-read privileges. Reports now preserve selected message evidence; Phase 9 permits verified administrators to review only that evidence through an audited, report-scoped policy. Record moderator, report ID, action, reason and time; limit retention and avoid copying entire conversations to audit metadata. Resolve report state with an explicit action. Private channels, downloads, edits and deletions must authorize independently. Existing middleware denies suspended accounts. Administrative suspension and reactivation update all device sessions and preserve prior revocations.
 
 ## Subsequent phases
 
@@ -57,7 +57,7 @@ Administrators must not receive implicit membership or arbitrary message-read pr
 6. **Implemented:** groups, owner/admin/member permissions, serialized ownership transfers, add/remove/leave/rejoin, private group images and persistent membership notices.
 7. **Implemented:** private validated uploads, image/file/voice playback, emoji, live reactions, replies and author editing/deletion.
 8. **Implemented:** authorized message/conversation search, private notifications, bidirectional direct-message blocking and reports with selected evidence snapshots.
-9. Aggregate admin statistics, settings, scoped moderation and audit UI.
-10. Full functional/E2E coverage, abuse controls, load tests, backups and deployment review.
+9. **Implemented:** aggregate admin statistics, a registration toggle, scoped report review, account moderation, and an audited operations UI.
+10. **Release validation:** functional/E2E regression tests, abuse controls, a local load smoke, and a backup/restore and deployment review. See [release verification](release-verification.md) for evidence and release gates.
 
 The realistic 20-user/1,000-message demo dataset belongs with implemented messaging; it must be guarded to local/testing. Phase 1 seeds only the admin/user role vocabulary, without privileged users or passwords. Guest means an unauthenticated visitor and is not a database role.

@@ -93,4 +93,4 @@ docs/deployment.md       Release procedure and remaining launch requirements
 
 Sanctum cookie authentication and queued verification/recovery mail are implemented. Session-scoped private update channels and membership-authorized presence channels are enabled. Roles are seeded without passwords or admin accounts; use the documented CLI grant for an existing verified account. The full demo dataset remains scheduled for the final development/testing validation phase.
 
-See [architecture](docs/architecture.md), [deployment](docs/deployment.md) and [validation results](docs/validation.md). Phases 1–8 are implemented. Phase 9 adds administration, statistics and scoped moderation.
+See [architecture](docs/architecture.md), [deployment](docs/deployment.md) and [validation results](docs/validation.md). Phase 9 includes the admin console, aggregate statistics, and scoped moderation. See [Phase 10 verification and release checks](docs/release-verification.md).
